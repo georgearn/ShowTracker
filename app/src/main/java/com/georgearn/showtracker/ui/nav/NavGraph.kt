@@ -3,7 +3,15 @@ package com.georgearn.showtracker.ui.nav
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.ui.unit.IntOffset
+import androidx.navigation3.scene.Scene
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -41,7 +49,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -68,9 +75,8 @@ import com.georgearn.showtracker.ui.screens.notifications.NotificationsScreen
 import com.georgearn.showtracker.ui.screens.onboarding.OnboardingScreen
 import com.georgearn.showtracker.ui.screens.settings.SettingsScreen
 import com.georgearn.showtracker.ui.screens.watchlist.WatchlistScreen
-import io.github.itshedimisawi.vitro.LocalGlassDarkTheme
-import io.github.itshedimisawi.vitro.glassBackdrop
-import io.github.itshedimisawi.vitro.rememberGlassBackdrop
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 internal data class TopLevelDestination(
     val route: Route,
@@ -79,10 +85,30 @@ internal data class TopLevelDestination(
     val unselectedIcon: ImageVector
 )
 
-// M3 "fade through": outgoing fades fast, incoming fades + scales up slightly after a short delay.
-private val fadeThroughIn = fadeIn(tween(durationMillis = 210, delayMillis = 90)) +
-    scaleIn(initialScale = 0.92f, animationSpec = tween(durationMillis = 210, delayMillis = 90))
-private val fadeThroughOut = fadeOut(tween(durationMillis = 90))
+// Transitions. Tab switches slide sideways in the direction of the tapped tab (left/right in bar
+// order); pushes slide in from the end edge and pops back the other way. Springs, not tweens, so
+// an interrupted transition (quick double switch, predictive back) carries its velocity over.
+private val SlideSpring = spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+
+/** Index in [TabRoutes] of the tab whose stack owns the scene's top entry (content keys are "tab/key"). */
+private fun tabIndexOf(scene: Scene<NavKey>): Int {
+    val key = scene.entries.lastOrNull()?.contentKey?.toString() ?: return -1
+    return TabRoutes.indexOfFirst { key.startsWith("$it/") }
+}
+
+private fun AnimatedContentTransitionScope<Scene<NavKey>>.navTransition(isPop: Boolean): ContentTransform {
+    val from = tabIndexOf(initialState)
+    val to = tabIndexOf(targetState)
+    return if (from >= 0 && to >= 0 && from != to) {
+        val dir = if (to > from) 1 else -1
+        (slideInHorizontally(SlideSpring) { w -> dir * w / 4 } + fadeIn(tween(220, delayMillis = 40))) togetherWith
+            (slideOutHorizontally(SlideSpring) { w -> -dir * w / 4 } + fadeOut(tween(140)))
+    } else {
+        val dir = if (isPop) -1 else 1
+        (slideInHorizontally(SlideSpring) { w -> dir * w / 3 } + fadeIn(tween(220, delayMillis = 40))) togetherWith
+            (slideOutHorizontally(SlideSpring) { w -> -dir * w / 8 } + fadeOut(tween(140)))
+    }
+}
 
 data class DeepLinkTarget(val tmdbId: Int, val mediaType: String)
 
@@ -152,8 +178,7 @@ fun ShowTrackerNavHost(
 
     val visibleStack = navigator.visibleStack
     val showNavBar = !onboarding && visibleStack.last() in TabRoutes
-    val backdrop = rememberGlassBackdrop()
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val hazeState = rememberHazeState()
     val openDetail: (Int, String) -> Unit = { id, type -> navigator.navigate(DetailsRoute(id, type)) }
 
     Scaffold(
@@ -237,7 +262,6 @@ fun ShowTrackerNavHost(
         }
 
         CompositionLocalProvider(
-            LocalGlassDarkTheme provides isDark,
             LocalNavBarInset provides if (showNavBar) GlassNavBarHeight + GlassNavBarMargin * 2 else 0.dp
         ) {
             Box(Modifier.fillMaxSize()) {
@@ -247,13 +271,13 @@ fun ShowTrackerNavHost(
                     providerFor = ::providerFor,
                     // Content runs under the floating bar; the glass needs it there to frost.
                     modifier = Modifier
-                        .glassBackdrop(backdrop)
+                        .hazeSource(hazeState)
                         .background(MaterialTheme.colorScheme.background)
                         .padding(bottom = padding.calculateBottomPadding())
                 )
                 if (showNavBar) {
                     GlassNavBar(
-                        backdrop = backdrop,
+                        hazeState = hazeState,
                         destinations = topLevelDestinations,
                         currentRoute = navigator.currentTab,
                         onSelect = { navigator.selectTab(it.route) },
@@ -296,9 +320,9 @@ internal fun TabbedNavDisplay(
         entries = visibleEntries,
         onBack = { navigator.goBack() },
         sceneStrategies = listOf(rememberListDetailSceneStrategy()),
-        transitionSpec = { fadeThroughIn togetherWith fadeThroughOut },
-        popTransitionSpec = { fadeThroughIn togetherWith fadeThroughOut },
-        predictivePopTransitionSpec = { fadeThroughIn togetherWith fadeThroughOut },
+        transitionSpec = { navTransition(isPop = false) },
+        popTransitionSpec = { navTransition(isPop = true) },
+        predictivePopTransitionSpec = { navTransition(isPop = true) },
         modifier = modifier
     )
 }

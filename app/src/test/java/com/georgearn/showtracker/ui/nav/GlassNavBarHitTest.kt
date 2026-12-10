@@ -17,8 +17,8 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
-import io.github.itshedimisawi.vitro.glassBackdrop
-import io.github.itshedimisawi.vitro.rememberGlassBackdrop
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -44,12 +44,12 @@ class GlassNavBarHitTest {
     private fun setUp() {
         rule.setContent {
             MaterialTheme {
-                val backdrop = rememberGlassBackdrop()
+                val backdrop = rememberHazeState()
                 Box(Modifier.fillMaxSize()) {
                     // Stand-in for the NavHost: clickable everywhere, including under the bar.
-                    Box(Modifier.fillMaxSize().glassBackdrop(backdrop).clickable { contentClicks++ })
+                    Box(Modifier.fillMaxSize().hazeSource(backdrop).clickable { contentClicks++ })
                     GlassNavBar(
-                        backdrop = backdrop,
+                        hazeState = backdrop,
                         destinations = destinations,
                         currentRoute = HomeRoute,
                         onSelect = { selected += it.route },

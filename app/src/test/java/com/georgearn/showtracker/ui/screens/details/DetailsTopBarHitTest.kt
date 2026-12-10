@@ -8,8 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
-import io.github.itshedimisawi.vitro.glassBackdrop
-import io.github.itshedimisawi.vitro.rememberGlassBackdrop
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -31,9 +31,9 @@ class DetailsTopBarHitTest {
         var content = 0
         rule.setContent {
             MaterialTheme {
-                val backdrop = rememberGlassBackdrop()
+                val backdrop = rememberHazeState()
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().glassBackdrop(backdrop).clickable { content++ })
+                    Box(Modifier.fillMaxSize().hazeSource(backdrop).clickable { content++ })
                     DetailsTopBar(title = null, overImage = true, onBack = { back++ }, onShare = { share++ }, backdrop = backdrop)
                 }
             }

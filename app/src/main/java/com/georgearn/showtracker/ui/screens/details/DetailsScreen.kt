@@ -3,11 +3,13 @@ package com.georgearn.showtracker.ui.screens.details
 import com.georgearn.showtracker.ui.screens.common.BezelCard
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.shadow
-import io.github.itshedimisawi.vitro.Glass
-import io.github.itshedimisawi.vitro.GlassBackdrop
-import io.github.itshedimisawi.vitro.glassEffect
-import io.github.itshedimisawi.vitro.glassBackdrop
-import io.github.itshedimisawi.vitro.rememberGlassBackdrop
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import android.content.Intent
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.outlined.NewReleases
@@ -108,6 +110,13 @@ import com.georgearn.showtracker.util.UiState
 
 private val HeroHeight = 240.dp
 
+/** Small frosted discs behind the back/share icons while they sit over the artwork. */
+private val DiscFrost = HazeBlurStyle {
+    blurRadius(16.dp)
+    noiseFactor(0f)
+    colorEffects(listOf(HazeColorEffect.tint(Color.Black.copy(alpha = 0.25f))))
+}
+
 @Composable
 fun DetailsScreen(
     tmdbId: Int,
@@ -153,7 +162,7 @@ internal fun DetailsTopBar(
     overImage: Boolean,
     onBack: () -> Unit,
     onShare: (() -> Unit)?,
-    backdrop: GlassBackdrop? = null,
+    backdrop: HazeState? = null,
     modifier: Modifier = Modifier
 ) {
     val container by animateColorAsState(
@@ -167,7 +176,7 @@ internal fun DetailsTopBar(
         IconButtonDefaults.iconButtonColors()
     }
     val glass = if (overImage && backdrop != null) {
-        Modifier.glassEffect(backdrop, Glass.Regular.copy(blurRadius = 12.dp, dimming = 0.2f), CircleShape)
+        Modifier.clip(CircleShape).hazeBlur(HazeInput.Sources(backdrop), DiscFrost)
     } else {
         Modifier
     }
@@ -211,13 +220,13 @@ private fun DetailsContent(
         derivedStateOf { scrollState.value > with(density) { (HeroHeight - 64.dp).toPx() } }
     }
     val tmdbUrl = "https://www.themoviedb.org/${detail.mediaType.apiValue}/${detail.tmdbId}"
-    val backdrop = rememberGlassBackdrop()
+    val backdrop = rememberHazeState()
 
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
-                .glassBackdrop(backdrop)
+                .hazeSource(backdrop)
                 .background(MaterialTheme.colorScheme.background)
                 .verticalScroll(scrollState)
         ) {
